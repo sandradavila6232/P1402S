@@ -357,9 +357,8 @@ function startWatcher() {
   var lastGoodTime = 0;
   var lastText = "";
 
-  var observer = new MutationObserver(function() {
+  function processText(text) {
     if (state !== "running") return;
-    var text = liveLog.textContent || "";
     if (text === lastText) return;
     lastText = text;
 
@@ -382,6 +381,13 @@ function startWatcher() {
         break;
       }
     }
+  }
+
+  // ★ Read current state immediately (catches messages written before observer was attached)
+  processText(liveLog.textContent || "");
+
+  var observer = new MutationObserver(function() {
+    processText(liveLog.textContent || "");
   });
   observer.observe(liveLog, { childList: true, characterData: true, subtree: true });
 
