@@ -1,3 +1,4 @@
+<!doctype html>
 <html class="landing" lang="en" manifest="cache.appcache">
 <head>
   <meta charset="utf-8" />
@@ -150,7 +151,7 @@
   <form class="pick" id="pick">
     <label class="opt">
       <input type="radio" name="payload" value="goldhen" checked />
-      <span>GoldHEN 2.4b18.14</span>
+      <span>GoldHEN 2.4b18.13</span>
     </label>
     <label class="opt opt-auto">
       <input type="checkbox" id="auto" checked />
@@ -286,6 +287,20 @@ var state = "idle";
 var simTimer = null, timeout = null, successPoll = null;
 
 // ─────────────────────────────────────────────────────────────────
+// VISUAL HELPERS
+// ─────────────────────────────────────────────────────────────────
+function setRing(cls) {
+  ring.className.baseVal = "ring-fg " + cls;
+  dot.className = "dot " + cls;
+  card.className = "card glow-" + cls;
+}
+
+function setProgress(p) {
+  ring.style.strokeDashoffset = CIRC * (1 - p / 100);
+  pct.textContent = Math.round(p) + "%";
+}
+
+// ─────────────────────────────────────────────────────────────────
 // PS4 DETECTION
 // ─────────────────────────────────────────────────────────────────
 var isPS4 = /PlayStation/i.test(navigator.userAgent);
@@ -318,20 +333,6 @@ if (doneAt && (Date.now() - doneAt) < SESSION_MS) {
 try { localStorage.removeItem(FLAG); } catch(e) {}
 
 // ─────────────────────────────────────────────────────────────────
-// VISUAL HELPERS
-// ─────────────────────────────────────────────────────────────────
-function setRing(cls) {
-  ring.className.baseVal = "ring-fg " + cls;
-  dot.className = "dot " + cls;
-  card.className = "card glow-" + cls;
-}
-
-function setProgress(p) {
-  ring.style.strokeDashoffset = CIRC * (1 - p / 100);
-  pct.textContent = Math.round(p) + "%";
-}
-
-// ─────────────────────────────────────────────────────────────────
 // STAGE MAP — matches actual log messages from userland.js & kernel.js
 // ─────────────────────────────────────────────────────────────────
 var stageMap = [
@@ -362,18 +363,15 @@ function startWatcher() {
     if (text === lastText) return;
     lastText = text;
 
-    // Error → fatal
     if (text.indexOf("[-]") === 0) {
       finish("fatal");
       return;
     }
 
-    // Track last good message time
     if (text.indexOf("[+]") === 0 || text.indexOf("[*]") === 0) {
       lastGoodTime = Date.now();
     }
 
-    // Match stage
     for (var i = stageMap.length - 1; i >= 0; i--) {
       if (stageMap[i].re.test(text)) {
         setProgress(stageMap[i].pct);
@@ -387,7 +385,6 @@ function startWatcher() {
   });
   observer.observe(liveLog, { childList: true, characterData: true, subtree: true });
 
-  // Fallback: if no error for 12s after last good message, assume success
   successPoll = setInterval(function() {
     if (state !== "running") { clearInterval(successPoll); return; }
     if (lastGoodTime && (Date.now() - lastGoodTime) > 12000) {
@@ -401,10 +398,6 @@ function startWatcher() {
 // SIMULATED PROGRESS (visual only, caps at 90%)
 // ─────────────────────────────────────────────────────────────────
 function startSim() {
-  state = "running";
-  status.textContent = "running exploit…";
-  setRing("blue");
-
   var p = 0;
   simTimer = setInterval(function() {
     if (state !== "running") return;
@@ -461,25 +454,102 @@ if (resetLink2) resetLink2.addEventListener("click", doReset);
 if (fatalRetry) fatalRetry.addEventListener("click", doReset);
 
 // ─────────────────────────────────────────────────────────────────
-// AUTOSTART
+// LAUNCH EXPLOIT
 // ─────────────────────────────────────────────────────────────────
-function tryLaunch() {
+function startExploit() {
+  if (state !== "idle") return;
+  state = "running";
+  status.textContent = "running exploit…";
+  setRing("blue");
+  startSim();
+  startWatcher();
   var goBtn = $("wobkot-go");
-  if (goBtn && state === "idle") {
-    startSim();
-    startWatcher();
-    setTimeout(function() {
-      if (state === "running") goBtn.click();
-    }, 500);
-  } else if (state === "idle") {
-    setTimeout(tryLaunch, 200);
-  }
+  if (goBtn) goBtn.click();
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", tryLaunch);
+// ─────────────────────────────────────────────────────────────────
+// CACHE HANDLING (inline — no cache.html redirect)
+// ─────────────────────────────────────────────────────────────────
+var appCache = window.applicationCache;
+
+if (appCache) {
+  if (appCache.status === appCache.IDLE || appCache.status === appCache.UPDATEREADY) {
+    if (appCache.status === appCache.UPDATEREADY) {
+      try { appCache.swapCache(); } catch(e) {}
+    }
+    setProgress(100);
+    stage.textContent = "cache ✓";
+    status.textContent = "cache ready";
+    setRing("green");
+    setTimeout(startExploit, 800);
+
+  } else {
+    status.textContent = "building cache…";
+    stage.textContent = "caching…";
+    setRing("blue");
+
+    appCache.addEventListener("checking", function(){
+      setProgress(5);
+      stage.textContent = "checking…";
+    }, false);
+
+    appCache.addEventListener("downloading", function(){
+      setProgress(10);
+      stage.textContent = "downloading…";
+    }, false);
+
+    appCache.addEventListener("progress", function(e){
+      var total = e.total || 1;
+      var loaded = e.loaded || 0;
+      var p = 10 + Math.floor((loaded / total) * 80);
+      setProgress(p);
+      stage.textContent = "caching " + loaded + "/" + total;
+    }, false);
+
+    appCache.addEventListener("cached", function(){
+      setProgress(100);
+      stage.textContent = "cache ✓";
+      status.textContent = "cache complete";
+      setRing("green");
+      setTimeout(startExploit, 1000);
+    }, false);
+
+    appCache.addEventListener("updateready", function(){
+      try { appCache.swapCache(); } catch(e) {}
+      setProgress(100);
+      stage.textContent = "cache ✓";
+      status.textContent = "cache updated";
+      setRing("green");
+      setTimeout(startExploit, 1000);
+    }, false);
+
+    appCache.addEventListener("noupdate", function(){
+      setProgress(100);
+      stage.textContent = "cache ✓";
+      status.textContent = "cache up to date";
+      setRing("green");
+      setTimeout(startExploit, 1000);
+    }, false);
+
+    appCache.addEventListener("error", function(){
+      if (appCache.status !== appCache.UNCACHED) {
+        setProgress(100);
+        stage.textContent = "cache (offline)";
+        status.textContent = "using saved cache";
+        setRing("green");
+        setTimeout(startExploit, 1000);
+      } else {
+        setRing("red");
+        setProgress(0);
+        stage.textContent = "cache failed";
+        status.textContent = "No internet — cannot build cache";
+        boxFatal.classList.add("show");
+      }
+    }, false);
+  }
 } else {
-  tryLaunch();
+  // No applicationCache → run exploit directly (online mode)
+  startExploit();
 }
 
 })();
