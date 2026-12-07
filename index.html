@@ -1,4 +1,3 @@
-<!doctype html>
 <html class="landing" lang="en" manifest="cache.appcache">
 <head>
   <meta charset="utf-8" />
@@ -148,7 +147,6 @@
 
   <p class="lede">PS4 firmware v12.00 ––> v14.02</p>
 
-  <!-- Payload picker -->
   <form class="pick" id="pick">
     <label class="opt">
       <input type="radio" name="payload" value="goldhen" checked />
@@ -163,13 +161,11 @@
   <p class="count" id="count"></p>
   <p class="count" id="cache" aria-live="polite"></p>
 
-  <!-- Status -->
   <div class="status-row">
     <span class="dot gray" id="dot"></span>
     <span class="txt" id="statusText">checking device…</span>
   </div>
 
-  <!-- Ring -->
   <div class="ring-wrap">
     <svg width="170" height="170" viewBox="0 0 170 170">
       <defs>
@@ -195,27 +191,23 @@
     </div>
   </div>
 
-  <!-- Incompatible -->
   <div class="msg-box incompat" id="boxIncompat">
     <h3>⊘ Not compatible</h3>
     <p>This exploit only runs on <strong>PlayStation 4</strong> (FW v12.00 ––> v14.02).</p>
     <div class="hint">Open this page in the PS4 web browser to continue.</div>
   </div>
 
-  <!-- Success -->
   <div class="msg-box success" id="boxSuccess">
     <h3>✔ Jailbreak Successful</h3>
     <p>GoldHEN is now active.</p>
   </div>
 
-  <!-- Big success view -->
   <div id="viewSuccess">
     <div class="big-check">✔️</div>
     <h2 style="font-size:1.4rem;color:#86efac;margin:.8rem 0 .4rem;">Jailbreak Successful</h2>
     <p style="font-size:.85rem;color:#94a3b8;">GoldHEN is now active</p>
   </div>
 
-  <!-- Warning -->
   <div class="msg-box warn" id="boxWarn">
     <h3>⚠ Exploit failed</h3>
     <ul>
@@ -226,7 +218,6 @@
     <a class="reset" id="resetLink" href="javascript:void(0)" style="display:none">Reset &amp; run again</a>
   </div>
 
-  <!-- Fatal -->
   <div class="msg-box fatal" id="boxFatal">
     <h3>✕ Fatal — timeout</h3>
     <ul>
@@ -236,13 +227,11 @@
     <div class="hint"><a id="fatalRetry">↻ auto-retry (clear &amp; re-run)</a></div>
   </div>
 
-  <!-- DNS -->
   <div class="dns-warn">
     <p class="yellow">⚠ First run needs internet (cache build)</p>
     <p class="blue">☆ Add this site to bookmarks</p>
   </div>
 
-  <!-- Footer -->
   <div class="footer">
     <div>Wobkot · Afterglow · GoldHEN</div>
     <a class="reset" id="resetLink2" href="javascript:void(0)" style="display:none">Reset &amp; run again</a>
@@ -280,10 +269,10 @@
 // ─────────────────────────────────────────────────────────────────
 // CONFIG
 // ─────────────────────────────────────────────────────────────────
-var FLAG       = "ps4jb_wobkot_done";   // localStorage key
-var SESSION_MS = 5 * 60 * 1000;         // 5-minute anti-re-run window
-var CIRC       = 2 * Math.PI * 78;      // ring circumference
-var TIMEOUT    = 60000;                 // 60s hard timeout
+var FLAG       = "ps4jb_wobkot_done";
+var SESSION_MS = 5 * 60 * 1000;
+var CIRC       = 2 * Math.PI * 78;
+var TIMEOUT    = 90000;
 
 var $ = function(id){ return document.getElementById(id); };
 var card = $("card"), dot = $("dot"), ring = $("ringFg");
@@ -294,7 +283,7 @@ var resetLink = $("resetLink"), resetLink2 = $("resetLink2");
 var fatalRetry = $("fatalRetry");
 
 var state = "idle";
-var simTimer = null, timeout = null;
+var simTimer = null, timeout = null, successPoll = null;
 
 // ─────────────────────────────────────────────────────────────────
 // PS4 DETECTION
@@ -312,14 +301,11 @@ if (!isPS4) {
 
 // ─────────────────────────────────────────────────────────────────
 // ANTI-RE-RUN (session-aware: 5 min window)
-// If the exploit succeeded less than 5 minutes ago, show the
-// "already done" view and skip the exploit entirely.
 // ─────────────────────────────────────────────────────────────────
 var doneAt = null;
 try { doneAt = parseInt(localStorage.getItem(FLAG) || "0", 10); } catch(e) {}
 
 if (doneAt && (Date.now() - doneAt) < SESSION_MS) {
-  // Still within the 5-min window → show success, don't re-run
   setRing("green");
   ring.style.strokeDashoffset = 0;
   pct.textContent = "100%";
@@ -327,10 +313,8 @@ if (doneAt && (Date.now() - doneAt) < SESSION_MS) {
   status.textContent = "jailbreak successful";
   card.classList.add("done");
   if (resetLink2) resetLink2.style.display = "inline";
-  return; // ← stops here, exploit never fires
+  return;
 }
-
-// Flag is stale or missing → clear it and continue normally
 try { localStorage.removeItem(FLAG); } catch(e) {}
 
 // ─────────────────────────────────────────────────────────────────
@@ -348,50 +332,73 @@ function setProgress(p) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// STAGE MAPPING (Wobkot log text → ring %)
+// STAGE MAP — matches actual log messages from userland.js & kernel.js
 // ─────────────────────────────────────────────────────────────────
 var stageMap = [
-  { re: /starting|loading|init/i,        pct: 5,   label: "loading…" },
-  { re: /dns|probe|fetch|cache/i,        pct: 15,  label: "dns probe…" },
-  { re: /webkit|jsc|userland|rop/i,      pct: 35,  label: "rop chain…" },
-  { re: /afterglow|kernel|kexp/i,        pct: 60,  label: "kernel patch…" },
-  { re: /goldhen|payload|elf/i,          pct: 80,  label: "goldhen…" },
-  { re: /done|success|complete|pass/i,   pct: 100, label: "done ✓" }
+  { re: /starting webkit/i,         pct: 5,   label: "loading…" },
+  { re: /===userland===/i,          pct: 10,  label: "userland…" },
+  { re: /initiate arw/i,            pct: 20,  label: "ARW…" },
+  { re: /achieved arw/i,            pct: 30,  label: "ARW ✓" },
+  { re: /initiate rop/i,            pct: 40,  label: "ROP…" },
+  { re: /achieved rop/i,            pct: 50,  label: "ROP ✓" },
+  { re: /===kernel===/i,            pct: 55,  label: "kernel…" },
+  { re: /finding allproc/i,         pct: 65,  label: "allproc…" },
+  { re: /initiate jailbreak/i,      pct: 75,  label: "jailbreak…" },
+  { re: /achieved jailbreak/i,      pct: 95,  label: "done ✓" },
+  { re: /===end===/i,               pct: 100, label: "done ✓" }
 ];
 
 // ─────────────────────────────────────────────────────────────────
-// WATCHER — syncs ring to real Wobkot progress via MutationObserver
+// WATCHER — syncs ring to real Wobkot progress via #liveLog
 // ─────────────────────────────────────────────────────────────────
 function startWatcher() {
   var liveLog = $("liveLog");
-  var stageEl = $("stage");
+  var lastGoodTime = 0;
+  var lastText = "";
 
   var observer = new MutationObserver(function() {
     if (state !== "running") return;
-    var text = (liveLog.textContent || "") + " " + (stageEl.textContent || "");
-    updateFromText(text);
+    var text = liveLog.textContent || "";
+    if (text === lastText) return;
+    lastText = text;
+
+    // Error → fatal
+    if (text.indexOf("[-]") === 0) {
+      finish("fatal");
+      return;
+    }
+
+    // Track last good message time
+    if (text.indexOf("[+]") === 0 || text.indexOf("[*]") === 0) {
+      lastGoodTime = Date.now();
+    }
+
+    // Match stage
+    for (var i = stageMap.length - 1; i >= 0; i--) {
+      if (stageMap[i].re.test(text)) {
+        setProgress(stageMap[i].pct);
+        stage.textContent = stageMap[i].label;
+        if (stageMap[i].pct >= 95) {
+          setTimeout(function(){ if (state === "running") finish("success"); }, 500);
+        }
+        break;
+      }
+    }
   });
   observer.observe(liveLog, { childList: true, characterData: true, subtree: true });
-  observer.observe(stageEl, { childList: true, characterData: true, subtree: true });
-}
 
-function updateFromText(text) {
-  var best = null;
-  for (var i = stageMap.length - 1; i >= 0; i--) {
-    if (stageMap[i].re.test(text)) { best = stageMap[i]; break; }
-  }
-  if (best) {
-    setProgress(best.pct);
-    stage.textContent = best.label;
-    if (best.pct >= 100) {
-      setTimeout(function(){ if (state === "running") finish("success"); }, 1000);
+  // Fallback: if no error for 12s after last good message, assume success
+  successPoll = setInterval(function() {
+    if (state !== "running") { clearInterval(successPoll); return; }
+    if (lastGoodTime && (Date.now() - lastGoodTime) > 12000) {
+      finish("success");
+      clearInterval(successPoll);
     }
-  }
+  }, 1000);
 }
 
 // ─────────────────────────────────────────────────────────────────
-// SIMULATED PROGRESS (visual fallback while waiting for real signal)
-// Caps at 95% — real 100% only comes from the watcher
+// SIMULATED PROGRESS (visual only, caps at 90%)
 // ─────────────────────────────────────────────────────────────────
 function startSim() {
   state = "running";
@@ -402,7 +409,7 @@ function startSim() {
   simTimer = setInterval(function() {
     if (state !== "running") return;
     p += Math.random() * 1.5 + 2;
-    if (p >= 95) p = 95;
+    if (p >= 90) p = 90;
     setProgress(p);
     if (!stage.textContent || stage.textContent === "checking…") {
       stage.textContent = "exploit running…";
@@ -422,6 +429,7 @@ function finish(type) {
   state = type;
   clearInterval(simTimer);
   clearTimeout(timeout);
+  clearInterval(successPoll);
 
   if (type === "success") {
     setRing("green");
@@ -429,23 +437,20 @@ function finish(type) {
     stage.textContent = "done ✓";
     status.textContent = "Jailbreak Successful";
     card.classList.add("done");
-
-    // ★ SET the anti-re-run flag (5 min from now)
     try { localStorage.setItem(FLAG, String(Date.now())); } catch(e) {}
-
     if (resetLink2) resetLink2.style.display = "inline";
 
   } else if (type === "fatal") {
     setRing("red");
     setProgress(0);
-    stage.textContent = "timeout";
+    stage.textContent = "failed";
     status.textContent = "Close Browser & Retry";
     boxFatal.classList.add("show");
   }
 }
 
 // ─────────────────────────────────────────────────────────────────
-// RESET — clears the flag and reloads
+// RESET
 // ─────────────────────────────────────────────────────────────────
 function doReset() {
   try { localStorage.removeItem(FLAG); } catch(e) {}
@@ -456,7 +461,7 @@ if (resetLink2) resetLink2.addEventListener("click", doReset);
 if (fatalRetry) fatalRetry.addEventListener("click", doReset);
 
 // ─────────────────────────────────────────────────────────────────
-// AUTOSTART — waits for main.js to be ready, then triggers exploit
+// AUTOSTART
 // ─────────────────────────────────────────────────────────────────
 function tryLaunch() {
   var goBtn = $("wobkot-go");
