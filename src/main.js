@@ -1,28 +1,23 @@
 const logger = {
-  verbose: true,
+  verbose: true, // enable for debug logs
 
   init() {
     this.console = document.getElementById('console');
-    this.liveLog = document.getElementById('liveLog');
-    if (this.liveLog) this.liveLog.textContent = 'Starting WebKit...';
   },
   info(msg) {
-    this.log('[+]', msg);
+    this.log('[+]', `${msg}`);
   },
   error(msg) {
-    this.log('[-]', msg);
+    this.log('[-]', `${msg}`);
   },
   debug(msg) {
-    if (this.verbose) this.log('[*]', msg);
+    if (this.verbose) this.log('[*]', `${msg}`);
   },
   log(prefix, msg) {
-    // Always replace the previous message. Never append or create log history.
-    const message = String(msg).replace(/\s+/g, ' ').trim();
-    const line = `${prefix} ${message}`;
-    if (this.liveLog) {
-      this.liveLog.textContent = line;
-      this.liveLog.title = line;
-    }
+    if (!this.console) return;
+
+    this.console.append(`${prefix} ${String(msg).replace(/\n/g, `\n${prefix} `)}\n`);
+    this.console.scrollTop = this.console.scrollHeight;
   },
 };
 
@@ -49,6 +44,8 @@ window.onunhandledrejection = function (event) {
   }
 
   logger.error(msg);
+  logger.info('Exploit failed, shutdown your console then try again !!');
+  return false;
 };
 
 function load_script(src) {
@@ -79,11 +76,17 @@ async function main() {
 
   version.init();
 
-  if (version.console !== 4) {
-    throw new Error(`PS4 only host. Detected PlayStation ${version.console}`);
+  switch (version.console) {
+    case 4:
+      await load_script('src/ps4/impl.js');
+      break;
+    case 5:
+      await load_script('src/ps5/impl.js');
+      break;
+    default:
+      throw new Error(`Unsupported console ${version.console}`);
   }
 
-  await load_script('src/ps4/impl.js');
   await load_script('src/userland.js');
   await userland_main();
 
