@@ -155,7 +155,7 @@ async function post_jailbreak() {
 }
 
 function resolvePayloadPath() {
-  let selected = 'goldhen';
+  let selected = 'hen';
 
   if (typeof window !== 'undefined' && window.wobkotPayload) {
     selected = String(window.wobkotPayload).toLowerCase();
@@ -170,8 +170,10 @@ function resolvePayloadPath() {
     case 'nexhen':
       return 'src/ps4/nexhen.bin';
     case 'goldhen':
-    default:
       return 'src/ps4/goldhen.bin';
+    case 'hen':
+    default:
+      return 'src/ps4/hen.bin';
   }
 }
 
