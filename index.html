@@ -855,12 +855,12 @@
     }
 
     function currentPayload() {
-      var v = payloadSelect ? payloadSelect.value : "goldhen";
-      return PAYLOAD_PATHS[v] ? v : "goldhen";
+      var v = payloadSelect ? payloadSelect.value : "hen";
+      return PAYLOAD_PATHS[v] ? v : "hen";
     }
 
     function setPayload(key, persist) {
-      var k = PAYLOAD_PATHS[key] ? key : "goldhen";
+      var k = PAYLOAD_PATHS[key] ? key : "hen";
       if (payloadSelect) payloadSelect.value = k;
       window.wobkotPayload = k;
       window.wobkotPayloadPath = PAYLOAD_PATHS[k];
@@ -897,7 +897,7 @@
     }
 
     loadStats();
-    try { setPayload(localStorage.getItem("wobkot_payload") || "goldhen", false); } catch (e) { setPayload("goldhen", false); }
+    try { setPayload(localStorage.getItem("wobkot_payload") || "hen", false); } catch (e) { setPayload("hen", false); }
 
     var savedLang = typeof langApi.getSavedLang === "function" ? langApi.getSavedLang() : null;
     if (savedLang) {
