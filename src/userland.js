@@ -327,6 +327,7 @@ const rop = {
     fn._strerror = new NativeFunction(strerror_addr, 'string');
     fn.nanosleep = new NativeFunction(0xf0, 'number');
     fn.getpid = new NativeFunction(0x14, 'number');
+    fn.getuid = new NativeFunction(0x18, 'number');
 
     logger.info('Achieved ROP !!');
   },
@@ -1025,6 +1026,18 @@ function notify(msg) {
   fn.close.invoke(fd);
 
   mem.free(request.addr);
+}
+
+function is_already_jailbroken() {
+  if (fn.hasOwnProperty('getuid') && fn.getuid.invoke() === 0) {
+    return true;
+  }
+
+  if (fn.hasOwnProperty('setuid') && fn.setuid.invoke(0) === 0) {
+    return true;
+  }
+
+  return false;
 }
 
 async function userland_main() {

@@ -44,9 +44,34 @@ window.onunhandledrejection = function (event) {
   }
 
   logger.error(msg);
-  logger.info('Exploit failed, shutdown your console then try again !!');
+  window.wobkotExploitFail('Exploit failed, shutdown your console then try again !!');
   return false;
 };
+
+const SESSION_GUARD_KEY = 'wobkot_main_executed_v1';
+
+function hasRunInSession() {
+  if (window.__WOBKOT_SKIP_MAIN_JS__ || window.__WOBKOT_MAIN_RAN__) {
+    return true;
+  }
+
+  try {
+    return window.sessionStorage && window.sessionStorage.getItem(SESSION_GUARD_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function markRunInSession() {
+  window.__WOBKOT_MAIN_RAN__ = true;
+
+  try {
+    if (window.sessionStorage) {
+      window.sessionStorage.setItem(SESSION_GUARD_KEY, '1');
+    }
+  } catch (_) {
+  }
+}
 
 function load_script(src) {
   return new Promise((resolve, reject) => {
@@ -72,21 +97,22 @@ async function load_file(src) {
 }
 
 async function main() {
+  if (hasRunInSession()) {
+    logger.debug('skipped: already executed in this browser session.');
+    return;
+  }
+
+  markRunInSession();
+
   await load_script('src/misc.js');
 
   version.init();
 
-  switch (version.console) {
-    case 4:
-      await load_script('src/ps4/impl.js');
-      break;
-    case 5:
-      await load_script('src/ps5/impl.js');
-      break;
-    default:
-      throw new Error(`Unsupported console ${version.console}`);
+  if (version.console !== 4) {
+    throw new Error(`PS4 only host. Detected PlayStation ${version.console}`);
   }
 
+  await load_script('src/ps4/impl.js');
   await load_script('src/userland.js');
   await userland_main();
 
