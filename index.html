@@ -419,9 +419,9 @@
         <div class="control-picker">
           <label for="payload-select" data-i18n="payloadLabel">Payload</label>
           <select id="payload-select" class="control-select" aria-label="Select Payload">
-            <option value="hen" selected>HEN</option>
-            <option value="nexhen">nexHEN</option>
-            <option value="goldhen">GoldHEN</option>
+            <option value="goldhen" selected>GoldHEN</option>
+            <option value="nexhen">NexHEN</option>
+            <option value="hen">HEN</option>
           </select>
         </div>
 
@@ -855,12 +855,12 @@
     }
 
     function currentPayload() {
-      var v = payloadSelect ? payloadSelect.value : "hen";
-      return PAYLOAD_PATHS[v] ? v : "hen";
+      var v = payloadSelect ? payloadSelect.value : "goldhen";
+      return PAYLOAD_PATHS[v] ? v : "goldhen";
     }
 
     function setPayload(key, persist) {
-      var k = PAYLOAD_PATHS[key] ? key : "hen";
+      var k = PAYLOAD_PATHS[key] ? key : "goldhen";
       if (payloadSelect) payloadSelect.value = k;
       window.wobkotPayload = k;
       window.wobkotPayloadPath = PAYLOAD_PATHS[k];
@@ -897,7 +897,7 @@
     }
 
     loadStats();
-    try { setPayload(localStorage.getItem("wobkot_payload") || "hen", false); } catch (e) { setPayload("hen", false); }
+    try { setPayload(localStorage.getItem("wobkot_payload") || "goldhen", false); } catch (e) { setPayload("goldhen", false); }
 
     var savedLang = typeof langApi.getSavedLang === "function" ? langApi.getSavedLang() : null;
     if (savedLang) {
