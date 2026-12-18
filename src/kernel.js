@@ -620,23 +620,20 @@ function jailbreak() {
 async function kernel_main() {
   logger.info('===KERNEL===');
 
-  if (is_already_jailbroken()) {
-    logger.info('System is ALREADY jailbroken! Skipping kernel exploit chain to prevent Kernel Panic.');
-    return;
-  }
-
   await exploit();
 
   find_all_proc();
 
   // Avoid reapplying if already done
-  if (fn.setuid.invoke(0) !== 0) {
+  if (fn.setuid.invoke(0) === -1) {
     jailbreak();
 
     notify('Jailbroken !!');
 
     await post_jailbreak();
   }
+
+  logger.info('===END===');
 }
 //#endregion
 //#region Structs

@@ -154,33 +154,8 @@ async function post_jailbreak() {
   await load_bin();
 }
 
-function resolvePayloadPath() {
-  let selected = 'goldhen';
-
-  if (typeof window !== 'undefined' && window.wobkotPayload) {
-    selected = String(window.wobkotPayload).toLowerCase();
-  } else {
-    try {
-      const saved = localStorage.getItem('wobkot_payload');
-      if (saved) selected = String(saved).toLowerCase();
-    } catch (e) {}
-  }
-
-  switch (selected) {
-    case 'nexhen':
-      return 'src/ps4/nexhen.bin';
-    case 'hen':
-      return 'src/ps4/hen.bin';
-    case 'goldhen':
-    default:
-      return 'src/ps4/goldhen.bin';
-  }
-}
-
 async function load_bin() {
-  const payloadPath = resolvePayloadPath();
-  logger.info(`Loading payload: ${payloadPath}`);
-  const bin_u8 = await load_file(payloadPath);
+  const bin_u8 = await load_file('src/ps4/payload.bin');
 
   const size = bin_u8.length.alignUp(PAGE_SIZE);
   const prot = PROT_READ | PROT_WRITE | PROT_EXEC;
@@ -217,7 +192,7 @@ async function load_bin() {
 
   mem.free(pthread_addr_addr);
 
-  window.wobkotExploitSuccess('Payload injected');
+  logger.info('Payload Loaded !!');
 }
 
 const impl_map = {
